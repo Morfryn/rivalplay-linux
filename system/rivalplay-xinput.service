@@ -1,0 +1,7 @@
+[Unit]
+Description=Bring the RivalPlay gamepad back from Android to X-Input mode
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rivalplay-xinput
+TimeoutStartSec=30

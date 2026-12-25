@@ -1,0 +1,3 @@
+# H held in Android mode: hid-rivalplay announces it and this service
+# brings the gamepad back to X-Input mode.
+ACTION=="change", SUBSYSTEM=="hid", ENV{RIVALPLAY_SWITCH}=="1", RUN+="/usr/bin/systemctl --no-block start rivalplay-xinput.service"

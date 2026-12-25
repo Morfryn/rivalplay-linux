@@ -1,0 +1,40 @@
+#!/bin/bash
+# Bring the RivalPlay gamepad back from Android mode (0079:181c) to X-Input.
+# A USB suspend of a few seconds is enough: it wakes up in X-Input mode.
+# Started by rivalplay-xinput.service when H is held down.
+set -u
+USB=${USB:-/sys/bus/usb}   # only changed for testing
+
+for d in "$USB"/devices/*; do
+    [ "$(cat "$d/idVendor" 2>/dev/null):$(cat "$d/idProduct" 2>/dev/null)" = 0079:181c ] && break
+    d=
+done
+[ -n "$d" ] || { echo "No gamepad in Android mode."; exit 0; }
+
+# The pad has no remote wakeup: it cannot suspend while a driver uses it.
+interfaces=()
+for i in "$d"/*:1.*; do
+    [ -e "$i/driver" ] || continue
+    interfaces+=("${i##*/}")
+    echo "${i##*/}" > "$USB/drivers/usbhid/unbind"
+done
+echo 0 > "$d/power/autosuspend_delay_ms"
+echo auto > "$d/power/control"
+
+for _ in {1..20}; do
+    [ "$(cat "$d/power/runtime_status" 2>/dev/null)" = suspended ] && break
+    sleep 0.2
+done
+sleep "${PAUSE:-5}"
+
+# On resume the pad disconnects and comes back in X-Input mode.
+[ -e "$d/power/control" ] && echo on > "$d/power/control"
+sleep 1.5
+if [ "$(cat "$d/idVendor" 2>/dev/null)" = 0079 ]; then
+    echo "Still in Android mode: rebinding the drivers."
+    for i in "${interfaces[@]}"; do
+        echo "$i" > "$USB/drivers/usbhid/bind"
+    done
+    exit 1
+fi 2>/dev/null
+echo "Back in X-Input mode."
